@@ -119,4 +119,15 @@ If the option shows **On** in Launcher settings but these show Amazon's values, 
 
 **Home still opens Amazon's home.** Check that *Home button opens Onyx TV* shows **On**. If it does, go to **Settings → Accessibility** and check that **Onyx TV** is on there. Updates and restarts can switch it off; opening Onyx TV puts it back.
 
+If it's still not working, check with adb (on a phone with Termux, or a computer):
+
+```bash
+adb connect 192.168.1.50:5555    # your TV's IP
+adb shell input keyevent KEYCODE_HOME; sleep 3
+adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"   # should name com.knightmstr.onyxtv
+adb shell dumpsys accessibility | grep -i -A3 onyx
+```
+
+If the last command lists Onyx TV under **Crashed services**, Onyx TV itself is crashing, and the Home button watcher stops with it. Update to the [latest release](https://github.com/knightmstr/Onyx-TV/releases/latest) (see [Updating](INSTALL.md#updating)), then open Onyx TV once. If it still crashes, run `adb logcat -d -b crash | tail -40` and include the output when you [open an issue](https://github.com/knightmstr/Onyx-TV/issues).
+
 **Set up on this TV fails.** Check that ADB debugging is on, then try again and choose **Always allow**. If it still fails, use the phone method above.
