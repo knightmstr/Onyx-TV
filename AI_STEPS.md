@@ -132,16 +132,23 @@ adb -s $TV shell pm list packages | grep -iE "onyxtv|firelauncher"
 
 ```bash
 API=https://api.github.com/repos/$REPO/releases/latest
-APK_URL=$(curl -fsSL $API | grep -o '"browser_download_url": *"[^"]*-release\.apk"' | sed 's/.*"\(https[^"]*\)"/\1/')
 SUM_URL=$(curl -fsSL $API | grep -o '"browser_download_url": *"[^"]*\.sha256"' | sed 's/.*"\(https[^"]*\)"/\1/')
-curl -fL -o OnyxTV-release.apk "$APK_URL"
+curl -fL -o OnyxTV.apk https://github.com/$REPO/releases/latest/download/OnyxTV.apk
 curl -fL -o OnyxTV-checksums.sha256 "$SUM_URL"
 ```
 
-**Check the download** against the published checksum. The SHA-256 of `OnyxTV-release.apk` must match the line for the `-release.apk` file in `OnyxTV-checksums.sha256`. Use `sha256sum`, `shasum -a 256`, or `Get-FileHash` on Windows. If it doesn't match, delete it, download again once, and stop if it still fails.
+Every release publishes the APK under the fixed name `OnyxTV.apk`, plus `OnyxTV-vX.Y.Z-checksums.sha256`.
+
+**Check the download** against the published checksum. Run this in the folder with both files:
 
 ```bash
-adb -s $TV install -r OnyxTV-release.apk      # prints: Success
+sha256sum -c OnyxTV-checksums.sha256          # prints: OnyxTV.apk: OK
+```
+
+No `sha256sum` (macOS): use `shasum -a 256 -c OnyxTV-checksums.sha256`. On Windows, compare `(Get-FileHash OnyxTV.apk).Hash` with the hash in the file. If it doesn't match, delete it, download again once, and stop if it still fails.
+
+```bash
+adb -s $TV install -r OnyxTV.apk              # prints: Success
 ```
 
 - `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: a Onyx TV signed with another key is installed. **Ask first.** Uninstalling resets its settings and favourites. If they agree, run `adb -s $TV uninstall $PKG` and install again.
@@ -211,10 +218,19 @@ adb -s $TV shell settings get secure screensaver_components           # com.knig
 adb -s $TV shell settings get secure sleep_timeout                    # -1 (keep awake)
 adb -s $TV shell pm list packages -d                                  # the debloated packages
 adb -s $TV shell input keyevent KEYCODE_HOME; sleep 3
-adb -s $TV shell dumpsys activity activities | grep -m1 -E "mResumedActivity|topResumedActivity"
+adb -s $TV shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
 ```
 
-The last line should name `com.knightmstr.onyxtv` if the Home button was chosen. Amazon's home may show for a moment first.
+The last command should name `com.knightmstr.onyxtv` if the Home button was chosen. Amazon's home may show for a moment first. (Use `dumpsys window`, not `dumpsys activity activities | grep mResumedActivity`: on Fire OS 8 that grep prints nothing.)
+
+If Home still opens Amazon's home (`com.amazon.tv.launcher/.ui.HomeActivity_vNext`) while the Home button is on, check whether the watcher is running:
+
+```bash
+adb -s $TV shell dumpsys accessibility | grep -i -A3 onyx
+adb -s $TV logcat -d -b crash | tail -40
+```
+
+If Onyx TV's service is listed under `Crashed services`, Onyx TV itself crashed and took the watcher with it. The crash log says why. Report the exact exception to the person, and make sure the latest release is installed (Step 6).
 
 If an extra isn't on, open Onyx TV once (`am start` as in Step 7). It puts its settings back after updates and restarts. Then check again. If something still fails, say exactly what, and point to **Set up on this TV** in Onyx TV's *Launcher settings* as a fallback.
 
@@ -229,7 +245,7 @@ Tell the person, briefly:
 - that they can turn ADB debugging off again if they like. Onyx TV keeps working, and its permissions stay
 - how to undo: switch the extras off in *⚙ → Launcher settings*. You can also undo everything for them (below)
 
-Delete the downloaded `OnyxTV-release.apk` and `OnyxTV-checksums.sha256`.
+Delete the downloaded `OnyxTV.apk` and `OnyxTV-checksums.sha256`.
 
 ---
 
